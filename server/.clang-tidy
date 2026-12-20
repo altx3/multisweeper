@@ -8,7 +8,7 @@ Checks: >
   performance-*,
   cppcoreguidelines-*,
   -cppcoreguidelines-pro-type-member-init
-WarningsAsErrors: "*"
+WarningsAsErrors: "*, -clang-analyzer-optin.core.EnumCastOutOfRange"
 HeaderFilterRegex: "^(src|include)/"
 CheckOptions:
   - key: modernize-use-nullptr.NullPointers

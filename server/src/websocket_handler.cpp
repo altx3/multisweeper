@@ -49,14 +49,14 @@ void WebSocketHandler::on_message(
     else if (j["type"] == "mouse_move")
     {
       Lobby *lobby = lobby_manager_->get_lobby(ws_data->lobby_id);
-      std::vector<player_id_t> players = lobby->get_players();
+      const std::vector<player_id_t> players = lobby->get_players();
 
-      json message = {{"type", "mouse_update"},
-                      {"player_id", std::string(ws_data->player_id)},
-                      {"x", j["x"]},
-                      {"y", j["y"]}};
+      const json message = {{"type", "mouse_update"},
+                            {"player_id", std::string(ws_data->player_id)},
+                            {"x", j["x"]},
+                            {"y", j["y"]}};
 
-      std::string message_str = message.dump();
+      const std::string message_str = message.dump();
 
       for (const auto &[id, conn] : connections_)
       {
