@@ -3,7 +3,7 @@
 #include "logger.hpp"
 #include "websocket_handler.hpp"
 
-#include <iostream>
+#include <cmath>
 
 using json = nlohmann::json;
 
@@ -36,25 +36,60 @@ void WebSocketHandler::on_message(
   auto *ws_data = ws->getUserData();
   try
   {
-    json j = json::parse(message);
-    if (j["type"] == "init")
+    const json j = json::parse(message);
+    const std::string type = j.at("type").get<std::string>();
+
+    if (type == "init")
     {
-      ws_data->lobby_id = lobby_id_t(j["lobby_id"].get<std::string>());
-      ws_data->player_id = player_id_t(j["player_id"].get<std::string>());
+      const lobby_id_t lobby_id(j.at("lobby_id").get<std::string>());
+      const player_id_t player_id(j.at("player_id").get<std::string>());
+      Lobby *lobby = lobby_manager_->get_lobby(lobby_id);
+
+      if (lobby == nullptr || lobby->is_player_in_lobby(player_id) == false)
+      {
+        Logger::warn("Rejected WebSocket init for a missing lobby or player");
+        ws->end(1008, "Invalid lobby membership");
+        return;
+      }
+
+      ws_data->lobby_id = lobby_id;
+      ws_data->player_id = player_id;
       Logger::log(
         "Initialized ws_data - lobby_id: " + std::string(ws_data->lobby_id) +
         ", player_id: " + std::string(ws_data->player_id));
       connections_[ws_data->player_id] = ws;
     }
-    else if (j["type"] == "mouse_move")
+    else if (type == "mouse_move")
     {
+      if (ws_data->lobby_id.empty() || ws_data->player_id.empty())
+      {
+        Logger::warn("Rejected mouse_move before WebSocket init");
+        ws->end(1008, "Initialize before sending mouse updates");
+        return;
+      }
+
       Lobby *lobby = lobby_manager_->get_lobby(ws_data->lobby_id);
-      const std::vector<player_id_t> players = lobby->get_players();
+      if (lobby == nullptr || !lobby->is_player_in_lobby(ws_data->player_id))
+      {
+        Logger::warn("Rejected mouse_move for an invalid lobby membership");
+        ws->end(1008, "Invalid lobby membership");
+        return;
+      }
+
+      const double x = j.at("x").get<double>();
+      const double y = j.at("y").get<double>();
+      if (!std::isfinite(x) || !std::isfinite(y) || x < 0.0 || x > 1.0 ||
+          y < 0.0 || y > 1.0)
+      {
+        Logger::warn("Rejected mouse_move with invalid coordinates");
+        ws->end(1003, "Invalid mouse coordinates");
+        return;
+      }
 
       const json message = {{"type", "mouse_update"},
                             {"player_id", std::string(ws_data->player_id)},
-                            {"x", j["x"]},
-                            {"y", j["y"]}};
+                            {"x", x},
+                            {"y", y}};
 
       const std::string message_str = message.dump();
 
@@ -68,7 +103,7 @@ void WebSocketHandler::on_message(
     }
     else
     {
-      Logger::warn("Unhandled message type: " + j["type"].get<std::string>());
+      Logger::warn("Unhandled message type: " + type);
     }
   }
   catch (const std::exception &e)

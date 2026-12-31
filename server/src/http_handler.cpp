@@ -5,6 +5,7 @@
 using json = nlohmann::json;
 
 constexpr auto CLIENT_URL = "http://localhost:5173";
+constexpr std::size_t MAX_REQUEST_BODY_SIZE = 1024 * 1024;
 
 HTTPHandler::HTTPHandler(LobbyManager *lobby_manager, uWS::App *app)
     : lobby_manager_(lobby_manager), app_(app)
@@ -88,30 +89,41 @@ void HTTPHandler::handle_create_user(uWS::HttpResponse<false> *res,
 }
 
 void HTTPHandler::handle_create_lobby(uWS::HttpResponse<false> *res,
-                                      uWS::HttpRequest *req)
+                                      [[maybe_unused]] uWS::HttpRequest *req)
 {
-  // Buffer to store the incoming request body
   std::string body;
-  // Handle incoming data chunks
+  bool body_rejected = false;
+
   res->onData(
-    [res, req, body = std::move(body), this](std::string_view chunk,
-                                             bool isLast) mutable
+    [res, body = std::move(body), body_rejected = body_rejected,
+     this](std::string_view chunk, bool isLast) mutable
     {
+      if (body_rejected)
+      {
+        return;
+      }
+
+      if (body.size() + chunk.size() > MAX_REQUEST_BODY_SIZE)
+      {
+        body_rejected = true;
+        body.clear();
+        res->writeStatus("413 Payload Too Large");
+        HTTPHandler::add_cors_headers(res);
+        res->end(json{{"error", "Request body too large"}}.dump());
+        return;
+      }
+
       body.append(chunk);
 
-      // Process the body only when all data is received
       if (isLast)
       {
         try
         {
-          // Parse the JSON body
           auto json_body = json::parse(body);
           const player_id_t host_id(json_body["host_id"].get<std::string>());
 
-          // Create the lobby
           lobby_id_t lobby_id = lobby_manager_->create_lobby(host_id);
 
-          // Send response
           res->writeStatus("201 Created");
           HTTPHandler::add_cors_headers(res);
           res->end(json{{"lobby_id", lobby_id}, {"host_id", host_id}}.dump());
@@ -127,42 +139,48 @@ void HTTPHandler::handle_create_lobby(uWS::HttpResponse<false> *res,
       }
     });
 
-  // Handle case where no data is sent
   res->onAborted(
     [res]()
     {
       Logger::warn("No data sent, create lobby");
-      res->writeStatus("400 Bad Request");
-      HTTPHandler::add_cors_headers(res);
-      res->end(json{{"error", "Request aborted"}}.dump());
     });
 }
 
 void HTTPHandler::handle_join_lobby(uWS::HttpResponse<false> *res,
                                     uWS::HttpRequest *req)
 {
-  // Buffer to store the incoming request body
   std::string body;
-  // Handle incoming data chunks
-  res->onData(
+  bool body_rejected = false;
 
-    [res, req, body = std::move(body), this](std::string_view chunk,
-                                             bool isLast) mutable
+  res->onData(
+    [res, req, body = std::move(body), body_rejected = body_rejected,
+     this](std::string_view chunk, bool isLast) mutable
     {
+      if (body_rejected)
+      {
+        return;
+      }
+
+      if (body.size() + chunk.size() > MAX_REQUEST_BODY_SIZE)
+      {
+        body_rejected = true;
+        body.clear();
+        res->writeStatus("413 Payload Too Large");
+        HTTPHandler::add_cors_headers(res);
+        res->end(json{{"error", "Request body too large"}}.dump());
+        return;
+      }
+
       body.append(chunk);
 
-      // Process the body only when all data is received
       if (isLast)
       {
         try
         {
-          // Parse the JSON body
           auto json_body = json::parse(body);
-          Logger::log(body);
           const player_id_t player_id(
             json_body["player_id"].get<std::string>());
 
-          // Get lobby id from url
           const lobby_id_t lobby_id(std::string(req->getParameter("lobby_id")));
 
           if (lobby_manager_->join_lobby(lobby_id, player_id))
@@ -190,14 +208,10 @@ void HTTPHandler::handle_join_lobby(uWS::HttpResponse<false> *res,
       }
     });
 
-  // Handle case where no data is sent
   res->onAborted(
     [res]()
     {
       Logger::warn("No data sent, join lobby");
-      res->writeStatus("400 Bad Request");
-      HTTPHandler::add_cors_headers(res);
-      res->end(json{{"error", "Request aborted"}}.dump());
     });
 }
 

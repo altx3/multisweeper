@@ -49,7 +49,7 @@ Documention and testing later x3
 1. Install MSYS2 (for building with g++ cause my homies hating on msvc)
 2. Update packages and install mingw gcc compiler with `pacman -Syu` and `pacman -S mingw-w64-x86_64-gcc` and optionally `pacman -S mingw-w64-x86_64-pkgconf mingw-w64-x86_64-zlib mingw-w64-x86_64-libuv` in the MSYS terminal
 3. Add mingw to you path `C:\msys64\mingw64\bin` in the edit system variable environment windows thingy
-4. uhhh idk where i got afunix.h from, think there is a pacman package or you could get install Visual Studio (not vscode!) or just the windows sdk thing
+4. uhhh idk where i got afunix.h from, think there is a pacman package or you could get install Visual Studio (not vscode!) or just the windows sdk thing, drag it to C:\msys64\mingw64\include\afunix.h
 5. Install Meson and Ninja: `pip install meson` and `pip install ninja`.
 6. Navigate to `server/`.
 7. Just hit that sick task `Run server` in vscode

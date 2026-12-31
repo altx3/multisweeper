@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { Box } from "@mui/material";
 
@@ -9,31 +9,30 @@ interface GameBoardProps {
   cursors: Map<string, { x: number; y: number }>;
   playerId: string;
 }
-const GameBoard: React.FC<GameBoardProps> = ({
+const GameBoard = ({
   sendMessage,
   cursors,
   playerId,
-}) => {
+}: GameBoardProps) => {
   const fps = 60;
   const ms = 1000 / fps;
   const gameBoardRef = useRef<HTMLDivElement>(null);
-  let timeout: number | null = null;
-  let lastSent = 0;
+  const lastSentRef = useRef(0);
 
   useEffect(() => {
     const handleMouseMove = (event: MouseEvent) => {
       if (gameBoardRef.current) {
         const now = Date.now();
-        if (now - lastSent >= ms) {
-          lastSent = now;
+        if (now - lastSentRef.current >= ms) {
+          lastSentRef.current = now;
           const rect = gameBoardRef.current.getBoundingClientRect();
           const x = (event.clientX - rect.left) / rect.width;
           const y = (event.clientY - rect.top) / rect.height;
           sendMessage(
             JSON.stringify({
               type: "mouse_move",
-              x: String(x),
-              y: String(y),
+              x,
+              y,
             })
           );
         }
@@ -49,7 +48,6 @@ const GameBoard: React.FC<GameBoardProps> = ({
       if (gameBoard) {
         gameBoard.removeEventListener("mousemove", handleMouseMove);
       }
-      if (timeout) clearTimeout(timeout);
     };
   }, [sendMessage]);
 
@@ -66,23 +64,17 @@ const GameBoard: React.FC<GameBoardProps> = ({
       }}
     >
       {Array.from(cursors.entries()).map(([id, pos]) => {
-        var y =
-          pos.y * (gameBoardRef.current?.getBoundingClientRect().height || 0);
-        if (y > y - 15) {
-          y = y - 15;
-        }
-        if (gameBoardRef.current) {
-          return id !== playerId ? (
-            <Cursor
-              key={id}
-              left={
-                pos.x *
-                (gameBoardRef.current?.getBoundingClientRect().width || 0)
-              }
-              top={y}
-            />
-          ) : null;
-        }
+        const board = gameBoardRef.current;
+        if (!board || id === playerId) return null;
+
+        const rect = board.getBoundingClientRect();
+        return (
+          <Cursor
+            key={id}
+            left={pos.x * rect.width}
+            top={pos.y * rect.height - 15}
+          />
+        );
       })}
     </Box>
   );

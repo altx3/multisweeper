@@ -1,11 +1,11 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import useWebSocket from "react-use-websocket";
 
 import { Box, Button, Typography } from "@mui/material";
 
 import { CreateLobbyResponse } from "../types/typings";
-import { useUser } from "../contexts/UserContext";
+import { useUser } from "../contexts/useUser";
 import DefaultBox from "../components/common/DefaultBox";
 import GameBoard from "../components/GameBoard";
 
@@ -22,7 +22,7 @@ const Lobby = () => {
     new Map()
   );
 
-  const checkLobbyExists = async (lobbyId: string) => {
+  const checkLobbyExists = useCallback(async (lobbyId: string) => {
     try {
       const response = await fetch(
         `${import.meta.env.VITE_SERVER_HTTP_URL}/lobbies/${lobbyId}`,
@@ -42,9 +42,9 @@ const Lobby = () => {
       console.error("Error checking lobby:", error);
       throw error;
     }
-  };
+  }, []);
 
-  const joinLobby = async (lobbyId: string) => {
+  const joinLobby = useCallback(async (lobbyId: string) => {
     try {
       const response = await fetch(
         `${import.meta.env.VITE_SERVER_HTTP_URL}/lobbies/${lobbyId}/join`,
@@ -70,7 +70,7 @@ const Lobby = () => {
       console.error("Error joining lobby:", error);
       throw error;
     }
-  };
+  }, [setUser, user]);
 
   // WebSocket connection
   const { readyState, lastMessage, sendMessage } = useWebSocket(
@@ -99,9 +99,6 @@ const Lobby = () => {
         console.log(
           `WebSocket closed for ${user.player_id} in lobby ${lobbyId}`
         );
-        const updatedUser = { ...user, lobby_id: "" };
-        setUser(updatedUser);
-        localStorage.setItem("user", JSON.stringify(updatedUser));
       },
       onError: (event) => {
         console.error(`😿 WebSocket error for lobby ${lobbyId}:`, event);
@@ -123,7 +120,8 @@ const Lobby = () => {
   }, [lobbyId]);
 
   useEffect(() => {
-    // Check if we're leaving right at the start and skip if join if we are
+    let cancelled = false;
+
     if (isLeavingRef.current) {
       return;
     }
@@ -140,32 +138,31 @@ const Lobby = () => {
       return;
     }
 
-    checkLobbyExists(lobbyId)
-      .then(() => {
-        setIsValidLobby(true);
-        setError(null);
+    const joinLobbyForRoute = async () => {
+      try {
+        await checkLobbyExists(lobbyId);
+        if (cancelled) return;
+
+        await joinLobby(lobbyId);
+        if (cancelled) return;
 
         hasJoinedRef.current = true;
-        joinLobby(lobbyId)
-          .then(() => {
-            sendMessage(
-              JSON.stringify({
-                type: "initDirect",
-                lobby_id: lobbyId,
-                player_id: user.player_id,
-              })
-            );
-          })
-          .catch((err) => {
-            hasJoinedRef.current = false;
-            throw err;
-          });
-      })
-      .catch((err) => {
-        setError(err.message || "Failed to join lobby");
+        setIsValidLobby(true);
+        setError(null);
+      } catch (err) {
+        if (cancelled) return;
+
+        setError(err instanceof Error ? err.message : "Failed to join lobby");
         setIsValidLobby(false);
-      });
-  }, [lobbyId, user.lobby_id]);
+      }
+    };
+
+    void joinLobbyForRoute();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [checkLobbyExists, joinLobby, lobbyId, user.lobby_id]);
 
   // Log received messages for debugging
   useEffect(() => {
@@ -197,9 +194,11 @@ const Lobby = () => {
   };
 
   if (isValidLobby === null) {
-    <DefaultBox>
-      return <Typography variant="h6">Loading...</Typography>;
-    </DefaultBox>;
+    return (
+      <DefaultBox>
+        <Typography variant="h6">Loading...</Typography>
+      </DefaultBox>
+    );
   }
 
   if (!isValidLobby) {
