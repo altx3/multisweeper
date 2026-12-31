@@ -7,6 +7,9 @@
 
 using json = nlohmann::json;
 
+constexpr int POLICY_VIOLATION_CLOSE_CODE = 1008;
+constexpr int UNSUPPORTED_DATA_CLOSE_CODE = 1003;
+
 WebSocketHandler::WebSocketHandler(LobbyManager *lobby_manager, uWS::App *app)
     : lobby_manager_(lobby_manager), app_(app)
 {
@@ -45,10 +48,10 @@ void WebSocketHandler::on_message(
       const player_id_t player_id(j.at("player_id").get<std::string>());
       Lobby *lobby = lobby_manager_->get_lobby(lobby_id);
 
-      if (lobby == nullptr || lobby->is_player_in_lobby(player_id) == false)
+      if (lobby == nullptr || !lobby->is_player_in_lobby(player_id))
       {
         Logger::warn("Rejected WebSocket init for a missing lobby or player");
-        ws->end(1008, "Invalid lobby membership");
+        ws->end(POLICY_VIOLATION_CLOSE_CODE, "Invalid lobby membership");
         return;
       }
 
@@ -64,7 +67,8 @@ void WebSocketHandler::on_message(
       if (ws_data->lobby_id.empty() || ws_data->player_id.empty())
       {
         Logger::warn("Rejected mouse_move before WebSocket init");
-        ws->end(1008, "Initialize before sending mouse updates");
+        ws->end(POLICY_VIOLATION_CLOSE_CODE,
+                "Initialize before sending mouse updates");
         return;
       }
 
@@ -72,7 +76,7 @@ void WebSocketHandler::on_message(
       if (lobby == nullptr || !lobby->is_player_in_lobby(ws_data->player_id))
       {
         Logger::warn("Rejected mouse_move for an invalid lobby membership");
-        ws->end(1008, "Invalid lobby membership");
+        ws->end(POLICY_VIOLATION_CLOSE_CODE, "Invalid lobby membership");
         return;
       }
 
@@ -82,7 +86,7 @@ void WebSocketHandler::on_message(
           y < 0.0 || y > 1.0)
       {
         Logger::warn("Rejected mouse_move with invalid coordinates");
-        ws->end(1003, "Invalid mouse coordinates");
+        ws->end(UNSUPPORTED_DATA_CLOSE_CODE, "Invalid mouse coordinates");
         return;
       }
 

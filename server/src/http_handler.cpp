@@ -5,7 +5,7 @@
 using json = nlohmann::json;
 
 constexpr auto CLIENT_URL = "http://localhost:5173";
-constexpr std::size_t MAX_REQUEST_BODY_SIZE = 1024 * 1024;
+constexpr std::size_t MAX_REQUEST_BODY_SIZE = 1024ULL * 1024ULL;
 
 HTTPHandler::HTTPHandler(LobbyManager *lobby_manager, uWS::App *app)
     : lobby_manager_(lobby_manager), app_(app)
@@ -92,7 +92,7 @@ void HTTPHandler::handle_create_lobby(uWS::HttpResponse<false> *res,
                                       [[maybe_unused]] uWS::HttpRequest *req)
 {
   std::string body;
-  bool body_rejected = false;
+  const bool body_rejected = false;
 
   res->onData(
     [res, body = std::move(body), body_rejected = body_rejected,
@@ -103,7 +103,7 @@ void HTTPHandler::handle_create_lobby(uWS::HttpResponse<false> *res,
         return;
       }
 
-      if (body.size() + chunk.size() > MAX_REQUEST_BODY_SIZE)
+      if (chunk.size() > MAX_REQUEST_BODY_SIZE - body.size())
       {
         body_rejected = true;
         body.clear();
@@ -139,18 +139,14 @@ void HTTPHandler::handle_create_lobby(uWS::HttpResponse<false> *res,
       }
     });
 
-  res->onAborted(
-    [res]()
-    {
-      Logger::warn("No data sent, create lobby");
-    });
+  res->onAborted([res]() { Logger::warn("No data sent, create lobby"); });
 }
 
 void HTTPHandler::handle_join_lobby(uWS::HttpResponse<false> *res,
                                     uWS::HttpRequest *req)
 {
   std::string body;
-  bool body_rejected = false;
+  const bool body_rejected = false;
 
   res->onData(
     [res, req, body = std::move(body), body_rejected = body_rejected,
@@ -161,7 +157,7 @@ void HTTPHandler::handle_join_lobby(uWS::HttpResponse<false> *res,
         return;
       }
 
-      if (body.size() + chunk.size() > MAX_REQUEST_BODY_SIZE)
+      if (chunk.size() > MAX_REQUEST_BODY_SIZE - body.size())
       {
         body_rejected = true;
         body.clear();
@@ -208,11 +204,7 @@ void HTTPHandler::handle_join_lobby(uWS::HttpResponse<false> *res,
       }
     });
 
-  res->onAborted(
-    [res]()
-    {
-      Logger::warn("No data sent, join lobby");
-    });
+  res->onAborted([res]() { Logger::warn("No data sent, join lobby"); });
 }
 
 void HTTPHandler::handle_get_lobby(uWS::HttpResponse<false> *res,

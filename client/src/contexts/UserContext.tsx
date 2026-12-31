@@ -1,7 +1,7 @@
 import { ReactNode } from "react";
 
 import { User } from "../types/typings";
-import { UserContext, UserContextType } from "./userContext";
+import { UserContext, UserContextType } from "./userContextStore";
 
 interface UserProviderProps {
   user: User;

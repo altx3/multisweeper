@@ -9,13 +9,10 @@ interface GameBoardProps {
   cursors: Map<string, { x: number; y: number }>;
   playerId: string;
 }
-const GameBoard = ({
-  sendMessage,
-  cursors,
-  playerId,
-}: GameBoardProps) => {
-  const fps = 60;
-  const ms = 1000 / fps;
+
+const MOUSE_UPDATE_INTERVAL_MS = 1000 / 60;
+
+const GameBoard = ({ sendMessage, cursors, playerId }: GameBoardProps) => {
   const gameBoardRef = useRef<HTMLDivElement>(null);
   const lastSentRef = useRef(0);
 
@@ -23,7 +20,7 @@ const GameBoard = ({
     const handleMouseMove = (event: MouseEvent) => {
       if (gameBoardRef.current) {
         const now = Date.now();
-        if (now - lastSentRef.current >= ms) {
+        if (now - lastSentRef.current >= MOUSE_UPDATE_INTERVAL_MS) {
           lastSentRef.current = now;
           const rect = gameBoardRef.current.getBoundingClientRect();
           const x = (event.clientX - rect.left) / rect.width;

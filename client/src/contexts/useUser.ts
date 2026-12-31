@@ -1,6 +1,6 @@
 import { useContext } from "react";
 
-import { UserContext, UserContextType } from "./userContext";
+import { UserContext, UserContextType } from "./userContextStore";
 
 export function useUser(): UserContextType {
   const context = useContext(UserContext);

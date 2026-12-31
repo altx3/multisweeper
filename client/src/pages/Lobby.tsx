@@ -44,33 +44,36 @@ const Lobby = () => {
     }
   }, []);
 
-  const joinLobby = useCallback(async (lobbyId: string) => {
-    try {
-      const response = await fetch(
-        `${import.meta.env.VITE_SERVER_HTTP_URL}/lobbies/${lobbyId}/join`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            lobby_id: lobbyId,
-            player_id: user.player_id,
-          }),
+  const joinLobby = useCallback(
+    async (lobbyId: string) => {
+      try {
+        const response = await fetch(
+          `${import.meta.env.VITE_SERVER_HTTP_URL}/lobbies/${lobbyId}/join`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lobby_id: lobbyId,
+              player_id: user.player_id,
+            }),
+          }
+        );
+        if (!response.ok) {
+          throw new Error("Failed to join lobby: " + response.status);
         }
-      );
-      if (!response.ok) {
-        throw new Error("Failed to join lobby: " + response.status);
+        const data: CreateLobbyResponse = await response.json();
+        const updatedUser = { ...user, lobby_id: data.lobby_id };
+        if (isMountedRef.current) {
+          setUser(updatedUser);
+          localStorage.setItem("user", JSON.stringify(updatedUser));
+        }
+      } catch (error) {
+        console.error("Error joining lobby:", error);
+        throw error;
       }
-      const data: CreateLobbyResponse = await response.json();
-      const updatedUser = { ...user, lobby_id: data.lobby_id };
-      if (isMountedRef.current) {
-        setUser(updatedUser);
-        localStorage.setItem("user", JSON.stringify(updatedUser));
-      }
-    } catch (error) {
-      console.error("Error joining lobby:", error);
-      throw error;
-    }
-  }, [setUser, user]);
+    },
+    [setUser, user]
+  );
 
   // WebSocket connection
   const { readyState, lastMessage, sendMessage } = useWebSocket(
