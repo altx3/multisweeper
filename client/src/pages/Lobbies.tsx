@@ -179,9 +179,7 @@ const Lobbies = () => {
       setJoinLobby(null);
       setPassword("");
     } catch (err) {
-      setJoinError(
-        err instanceof Error ? err.message : "Failed to join lobby"
-      );
+      setJoinError(err instanceof Error ? err.message : "Failed to join lobby");
     } finally {
       setJoining(false);
     }
@@ -215,11 +213,11 @@ const Lobbies = () => {
           <Table sx={tableSx} size="small">
             <TableHead>
               <TableRow>
-              <TableCell sx={{ width: "45%" }}>Name</TableCell>
-              <TableCell align="center" sx={{ width: "25%" }}>
-                Players
-              </TableCell>
-              <TableCell sx={{ width: "30%", pr: 2 }} />
+                <TableCell sx={{ width: "45%" }}>Name</TableCell>
+                <TableCell align="center" sx={{ width: "25%" }}>
+                  Players
+                </TableCell>
+                <TableCell sx={{ width: "30%", pr: 2 }} />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -500,7 +498,10 @@ const Lobbies = () => {
           }}
         >
           {joinError && (
-            <Alert severity="error" sx={{ bgcolor: "#4a2424", color: "#ffcaca" }}>
+            <Alert
+              severity="error"
+              sx={{ bgcolor: "#4a2424", color: "#ffcaca" }}
+            >
               {joinError}
             </Alert>
           )}
@@ -518,9 +519,7 @@ const Lobbies = () => {
               }
             }}
             error={joinError !== null}
-            helperText={
-              joinError ? "Check the password and try again." : " "
-            }
+            helperText={joinError ? "Check the password and try again." : " "}
             disabled={joining}
             fullWidth
           />
