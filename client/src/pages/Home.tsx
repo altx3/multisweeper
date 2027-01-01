@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Box, Button, Typography } from "@mui/material";
 import DefaultBox from "../components/common/DefaultBox";
-import LobbyManager from "../components/LobbyManager";
 import mascot from "../assets/multisweeper_mascot.png";
 
 function Home() {
@@ -17,12 +16,11 @@ function Home() {
         <Typography variant="h2" color="primary">
           Multisweeper++ 💣
         </Typography>
-        <LobbyManager />
         <Button
           variant="contained"
-          onClick={() => handleNavigation("/monitoring")}
+          onClick={() => handleNavigation("/lobbies")}
         >
-          monitoring
+          Lobby
         </Button>
       </DefaultBox>
       <Box

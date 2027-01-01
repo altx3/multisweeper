@@ -6,6 +6,8 @@ using json = nlohmann::json;
 
 constexpr auto CLIENT_URL = "http://localhost:5173";
 constexpr std::size_t MAX_REQUEST_BODY_SIZE = 1024ULL * 1024ULL;
+constexpr std::size_t MIN_PLAYER_LIMIT = 2;
+constexpr std::size_t MAX_PLAYER_LIMIT = 8;
 
 HTTPHandler::HTTPHandler(LobbyManager *lobby_manager, uWS::App *app)
     : lobby_manager_(lobby_manager), app_(app)
@@ -121,8 +123,30 @@ void HTTPHandler::handle_create_lobby(uWS::HttpResponse<false> *res,
         {
           auto json_body = json::parse(body);
           const player_id_t host_id(json_body["host_id"].get<std::string>());
+          const std::string name =
+            json_body.value("name", "Untitled lobby").substr(0, 80);
+          const std::string visibility =
+            json_body.value("visibility", "public");
+          const std::string password = visibility == "private"
+                                         ? json_body.value("password", "")
+                                         : std::string();
+          const std::size_t max_players = json_body.value("max_players", 2);
 
-          lobby_id_t lobby_id = lobby_manager_->create_lobby(host_id);
+          if (visibility != "public" && visibility != "private")
+          {
+            throw std::invalid_argument("Invalid lobby visibility");
+          }
+          if (visibility == "private" && password.empty())
+          {
+            throw std::invalid_argument("Private lobby requires a password");
+          }
+          if (max_players < MIN_PLAYER_LIMIT || max_players > MAX_PLAYER_LIMIT)
+          {
+            throw std::invalid_argument("Invalid player limit");
+          }
+
+          lobby_id_t lobby_id = lobby_manager_->create_lobby(
+            host_id, name, visibility, password, max_players);
 
           res->writeStatus("201 Created");
           HTTPHandler::add_cors_headers(res);
@@ -147,9 +171,10 @@ void HTTPHandler::handle_join_lobby(uWS::HttpResponse<false> *res,
 {
   std::string body;
   const bool body_rejected = false;
+  const lobby_id_t lobby_id(std::string(req->getParameter("lobby_id")));
 
   res->onData(
-    [res, req, body = std::move(body), body_rejected = body_rejected,
+    [res, lobby_id, body = std::move(body), body_rejected = body_rejected,
      this](std::string_view chunk, bool isLast) mutable
     {
       if (body_rejected)
@@ -177,14 +202,28 @@ void HTTPHandler::handle_join_lobby(uWS::HttpResponse<false> *res,
           const player_id_t player_id(
             json_body["player_id"].get<std::string>());
 
-          const lobby_id_t lobby_id(std::string(req->getParameter("lobby_id")));
+          const std::string password = json_body.value("password", "");
 
-          if (lobby_manager_->join_lobby(lobby_id, player_id))
+          const LobbyManager::JoinResult result =
+            lobby_manager_->join_lobby(lobby_id, player_id, password);
+          if (result == LobbyManager::JoinResult::Joined)
           {
             res->writeStatus("200 OK");
             HTTPHandler::add_cors_headers(res);
             res->end(
               json{{"lobby_id", lobby_id}, {"player_id", player_id}}.dump());
+          }
+          else if (result == LobbyManager::JoinResult::Full)
+          {
+            res->writeStatus("409 Conflict");
+            HTTPHandler::add_cors_headers(res);
+            res->end(json{{"error", "Lobby is full"}}.dump());
+          }
+          else if (result == LobbyManager::JoinResult::InvalidPassword)
+          {
+            res->writeStatus("403 Forbidden");
+            HTTPHandler::add_cors_headers(res);
+            res->end(json{{"error", "Invalid lobby password"}}.dump());
           }
           else
           {

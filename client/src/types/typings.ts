@@ -1,6 +1,11 @@
 export interface Lobby {
   host_id: string;
   lobby_id: string;
+  name: string;
+  visibility: "public" | "private";
+  max_players: number;
+  player_count: number;
+  has_password: boolean;
   players: string[];
 }
 
