@@ -26,3 +26,13 @@ src = [
 executable('multisweeper-server', src,
             include_directories : inc,
             dependencies: [uWebSockets_dep, nlohmann_json_dep])
+
+lobby_manager_test = executable(
+  'lobby-manager-test',
+  ['tests/lobby_manager_test.cpp', 'src/lobby_manager.cpp', 'src/lobby.cpp',
+   'src/logger.cpp', 'src/player.cpp', 'src/uuid.cpp'],
+  include_directories : inc,
+  dependencies : [nlohmann_json_dep],
+)
+
+test('lobby manager', lobby_manager_test)

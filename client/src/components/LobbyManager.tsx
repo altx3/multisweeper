@@ -4,7 +4,7 @@ import { Box, Button, TextField, Typography } from "@mui/material";
 
 import { CreateLobbyResponse } from "../types/typings";
 import { getErrorMessage } from "../utils/utils";
-import { useUser } from "../contexts/UserContext";
+import { useUser } from "../contexts/useUser";
 
 const LobbyManager = () => {
   const { user, setUser } = useUser();
